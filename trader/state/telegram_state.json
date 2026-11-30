@@ -1,7 +1,8 @@
 {
   "date": "2026-11-30",
   "triggered": [
-    "HONA"
+    "HONA",
+    "T"
   ],
   "errors": [],
   "journal_checked": "2026-11-30",
