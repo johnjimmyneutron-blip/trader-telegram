@@ -1,17 +1,6 @@
 {
-  "date": "2026-11-30",
-  "triggered": [
-    "AVGO",
-    "COHR",
-    "DDOG",
-    "GE",
-    "HONA",
-    "NET",
-    "PYPL",
-    "T",
-    "VRSN"
-  ],
+  "date": "2026-12-01",
+  "triggered": [],
   "errors": [],
-  "journal_checked": "2026-11-30",
-  "scan_done": true
+  "journal_checked": "2026-12-01"
 }
