@@ -1,6 +1,22 @@
 {
   "date": "2026-12-01",
-  "triggered": [],
+  "triggered": [
+    "AMZN",
+    "APH",
+    "BE",
+    "FN",
+    "GOOG",
+    "GOOGL",
+    "INTC",
+    "MSI",
+    "MSTR",
+    "NET",
+    "NXPI",
+    "PANW",
+    "SMMT",
+    "SNOW",
+    "TIGO"
+  ],
   "errors": [],
   "journal_checked": "2026-12-01",
   "scan_done": true
