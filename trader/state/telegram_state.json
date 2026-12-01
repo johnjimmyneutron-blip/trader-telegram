@@ -2,11 +2,13 @@
   "date": "2026-12-01",
   "triggered": [
     "AMZN",
+    "ANET",
     "APH",
     "BA",
     "BE",
     "CBRS",
     "COHR",
+    "CSCO",
     "DIS",
     "FN",
     "GOOG",
@@ -22,7 +24,8 @@
     "SNOW",
     "TIGO",
     "TSLA",
-    "TTWO"
+    "TTWO",
+    "UNP"
   ],
   "errors": [],
   "journal_checked": "2026-12-01",
