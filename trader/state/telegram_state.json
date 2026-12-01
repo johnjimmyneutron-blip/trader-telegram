@@ -4,6 +4,8 @@
     "AMZN",
     "APH",
     "BE",
+    "CBRS",
+    "COHR",
     "FN",
     "GOOG",
     "GOOGL",
@@ -13,9 +15,11 @@
     "NET",
     "NXPI",
     "PANW",
+    "PWR",
     "SMMT",
     "SNOW",
-    "TIGO"
+    "TIGO",
+    "TSLA"
   ],
   "errors": [],
   "journal_checked": "2026-12-01",
