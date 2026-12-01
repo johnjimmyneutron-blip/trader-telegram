@@ -9,6 +9,7 @@
     "CAT",
     "CBRS",
     "COHR",
+    "CRWD",
     "CSCO",
     "DIS",
     "FN",
@@ -28,7 +29,8 @@
     "TRGP",
     "TSLA",
     "TTWO",
-    "UNP"
+    "UNP",
+    "ZS"
   ],
   "errors": [],
   "journal_checked": "2026-12-01",
