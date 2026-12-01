@@ -2,5 +2,6 @@
   "date": "2026-12-01",
   "triggered": [],
   "errors": [],
-  "journal_checked": "2026-12-01"
+  "journal_checked": "2026-12-01",
+  "scan_done": true
 }
