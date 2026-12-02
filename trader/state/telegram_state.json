@@ -1,6 +1,7 @@
 {
   "date": "2026-12-02",
   "triggered": [
+    "ABNB",
     "BE",
     "C",
     "CBRS",
@@ -10,12 +11,14 @@
     "ETN",
     "GEV",
     "GLW",
+    "INSM",
     "LITE",
     "MSTR",
     "MU",
     "NEE",
     "SKHY",
     "SN",
+    "TSLA",
     "VLO",
     "VRT"
   ],
