@@ -1,6 +1,17 @@
 {
   "date": "2026-12-02",
-  "triggered": [],
+  "triggered": [
+    "BE",
+    "CBRS",
+    "CRWV",
+    "DELL",
+    "ETN",
+    "GEV",
+    "GLW",
+    "MU",
+    "SN",
+    "VRT"
+  ],
   "errors": [],
   "journal_checked": "2026-12-02",
   "scan_done": true
