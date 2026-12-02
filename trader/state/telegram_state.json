@@ -2,13 +2,17 @@
   "date": "2026-12-02",
   "triggered": [
     "BE",
+    "C",
     "CBRS",
     "CRWV",
     "DELL",
     "ETN",
     "GEV",
     "GLW",
+    "LITE",
+    "MSTR",
     "MU",
+    "SKHY",
     "SN",
     "VRT"
   ],
