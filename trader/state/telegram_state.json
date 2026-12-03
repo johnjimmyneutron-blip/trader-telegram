@@ -14,12 +14,15 @@
     "SNDK",
     "SO",
     "TGT",
+    "TMO",
     "TMUS",
     "TSLA",
     "TT",
     "UPS"
   ],
-  "errors": [],
+  "errors": [
+    "kırılım"
+  ],
   "journal_checked": "2026-12-03",
   "scan_done": true
 }
