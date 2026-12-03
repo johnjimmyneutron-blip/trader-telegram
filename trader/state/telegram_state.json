@@ -1,6 +1,15 @@
 {
   "date": "2026-12-03",
-  "triggered": [],
+  "triggered": [
+    "CEG",
+    "COST",
+    "DASH",
+    "SBUX",
+    "TMUS",
+    "TSLA",
+    "TT",
+    "UPS"
+  ],
   "errors": [],
   "journal_checked": "2026-12-03",
   "scan_done": true
