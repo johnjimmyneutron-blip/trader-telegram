@@ -1,9 +1,12 @@
 {
   "date": "2026-12-03",
   "triggered": [
+    "AXP",
     "CEG",
     "COST",
     "DASH",
+    "HOOD",
+    "PWR",
     "SBUX",
     "TMUS",
     "TSLA",
