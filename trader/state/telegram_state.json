@@ -1,33 +1,6 @@
 {
-  "date": "2026-12-02",
-  "triggered": [
-    "ABNB",
-    "AVGO",
-    "BE",
-    "C",
-    "CBRS",
-    "CRWV",
-    "CVX",
-    "DDOG",
-    "DELL",
-    "DIS",
-    "ETN",
-    "GEV",
-    "GLW",
-    "INSM",
-    "LITE",
-    "MSTR",
-    "MU",
-    "NEE",
-    "NXPI",
-    "PLTR",
-    "SKHY",
-    "SN",
-    "TSLA",
-    "VLO",
-    "VRT"
-  ],
+  "date": "2026-12-03",
+  "triggered": [],
   "errors": [],
-  "journal_checked": "2026-12-02",
-  "scan_done": true
+  "journal_checked": "2026-12-03"
 }
