@@ -1,12 +1,14 @@
 {
   "date": "2026-12-03",
   "triggered": [
+    "ARGX",
     "AXP",
     "CEG",
     "COST",
     "DASH",
     "HOOD",
     "MCD",
+    "PG",
     "PWR",
     "SBUX",
     "SNDK",
