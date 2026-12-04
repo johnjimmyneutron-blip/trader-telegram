@@ -1,40 +1,6 @@
 {
-  "date": "2026-12-03",
-  "triggered": [
-    "ARGX",
-    "AXP",
-    "CBRS",
-    "CEG",
-    "COST",
-    "DASH",
-    "GTLB",
-    "HOOD",
-    "LNG",
-    "MCD",
-    "PANW",
-    "PG",
-    "PLTR",
-    "PWR",
-    "REGN",
-    "SBUX",
-    "SHOP",
-    "SMMT",
-    "SN",
-    "SNDK",
-    "SO",
-    "SU",
-    "TGT",
-    "TMO",
-    "TMUS",
-    "TSLA",
-    "TT",
-    "UPS",
-    "VZ",
-    "ZS"
-  ],
-  "errors": [
-    "kırılım"
-  ],
-  "journal_checked": "2026-12-03",
-  "scan_done": true
+  "date": "2026-12-04",
+  "triggered": [],
+  "errors": [],
+  "journal_checked": "2026-12-04"
 }
