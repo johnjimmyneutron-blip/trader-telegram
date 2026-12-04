@@ -71,7 +71,10 @@ JOURNAL = os.path.join("trader", "journal.csv")
 JFIELDS = ["date", "symbol", "signal_time", "entry", "stop", "target", "risk",
            "sim_target", "sim_stop", "sim_neither", "sim_avg_r", "hist_signals", "hist_target",
            "hist_stop", "hist_avg_r", "filter", "outcome", "exit_price", "r", "source",
-           "swing_outcome", "swing_day", "swing_exit", "swing_r"]
+           "swing_outcome", "swing_day", "swing_exit", "swing_r",
+           "hold_status", "hold_r", "trail_status", "trail_r", "trail_stop", "trail_max_r"]
+TRAIL_START_R = 1.0   # takip eden stop: fiyat +1R'ye ulasinca stop girise
+TRAIL_GAP_R = 2.0     # sonra stop, ulasilan en yuksek fiyatin 2R altini takip eder
 SWING_DAYS = 5   # "beklenseydi": gun sonunda acik kalan islem en fazla bu kadar seans daha tutulur
 UA = "Mozilla/5.0 (compatible; day-trader-skill/2.0; +https://github.com/Jakeschincariol/day-trader-skill)"
 SETUP_TR = {
@@ -435,6 +438,61 @@ def swing(row, bars, max_days=SWING_DAYS):
     return "açık", max_days, round(last, 2), round((last - entry) / risk, 2)
 
 
+def hold_trail(row, days):
+    """Rows that were still open at the bell, held day by day with daily bars (after the signal day).
+    hold:  the original stop only, no target.
+    trail: original stop; at +1R the stop moves to the entry, then it trails 2R under the highest high.
+    A day that opens through the stop fills at the open; otherwise a low at the stop fills at the stop.
+    Returns (hold_status, hold_r, trail_status, trail_r, trail_stop, trail_max_r) or None."""
+    entry, stop, risk = float(row["entry"]), float(row["stop"]), float(row["risk"])
+    if not days:
+        return None
+    hold = None
+    for d, (o, h, l, c) in days:
+        if o <= stop:
+            hold = ("stop", round((o - entry) / risk, 2))
+            break
+        if l <= stop:
+            hold = ("stop", -1.0)
+            break
+    if hold is None:
+        hold = ("açık", round((days[-1][1][3] - entry) / risk, 2))
+    cs, mh, trail = stop, entry, None
+    for d, (o, h, l, c) in days:
+        if o <= cs or l <= cs:
+            px = o if o <= cs else cs
+            rv = (px - entry) / risk
+            trail = ("stop" if rv < -0.01 else "kârla çıktı" if rv > 0.01 else "başa baş", round(rv, 2))
+            break
+        mh = max(mh, h)
+        if mh >= entry + TRAIL_START_R * risk:
+            cs = max(cs, entry, mh - TRAIL_GAP_R * risk)
+    if trail is None:
+        trail = ("açık", round((days[-1][1][3] - entry) / risk, 2))
+    return hold[0], hold[1], trail[0], trail[1], round(cs, 2), round((mh - entry) / risk, 2)
+
+
+def job_hold(rows, cfg, clock, failed):
+    """Update hold_* and trail_* for every "kapanış" row that is not final yet. Silent (no message)."""
+    todo = [r for r in rows if r.get("outcome") == "kapanış" and r["date"] < clock["date"]
+            and not (r.get("hold_status") == "stop" and r.get("trail_status") not in ("", None, "açık"))]
+    cache = {}
+    for r in todo:
+        sym = r["symbol"]
+        try:
+            if sym not in cache:
+                cache[sym] = fetch_daily(sym, cfg, rng="1y", ohlc=True)
+            bars = cache[sym]
+        except NotifyError as e:
+            failed.append("%s (%s)" % (sym, e))
+            continue
+        days = sorted((d, v) for d, v in bars.items() if r["date"] < d < clock["date"])
+        got = hold_trail(r, days)
+        if got:
+            (r["hold_status"], r["hold_r"], r["trail_status"], r["trail_r"],
+             r["trail_stop"], r["trail_max_r"]) = got
+
+
 def r_sum(rows):
     rs = [float(r["r"]) for r in rows if r.get("r") not in ("", None)]
     return len(rs), (sum(rs) / len(rs) if rs else 0.0), sum(rs)
@@ -446,6 +504,7 @@ def job_journal(cfg, clock):
     pending = [r for r in rows if not r.get("outcome") and r["date"] < clock["date"]]
     cache, failed = {}, []
     swing_msg = job_swing(rows, cfg, clock, cache, failed)
+    job_hold(rows, cfg, clock, failed)
     if not pending:
         journal_write(rows)
         if not swing_msg:
@@ -531,8 +590,8 @@ def job_swing(rows, cfg, clock, cache, failed):
 
 # ---------- weekly report ----------
 
-def fetch_daily(sym, cfg):
-    """{New York date: close} for the last 3 months of daily bars."""
+def fetch_daily(sym, cfg, rng="3mo", ohlc=False):
+    """{New York date: close} (or (open, high, low, close)) of daily bars."""
     off = (cfg.get("index_offline") or {}).get(sym)
     if off:
         opener = gzip.open if off.endswith(".gz") else open
@@ -541,7 +600,8 @@ def fetch_daily(sym, cfg):
     else:
         doc, last = None, None
         for host in ("query2", "query1"):
-            url = "https://%s.finance.yahoo.com/v8/finance/chart/%s?range=3mo&interval=1d" % (host, sym)
+            url = "https://%s.finance.yahoo.com/v8/finance/chart/%s?range=%s&interval=1d" % (
+                host, urllib.parse.quote(sym.upper().replace(".", "-")), rng)
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}),
                                             timeout=30) as r:
@@ -557,13 +617,21 @@ def fetch_daily(sym, cfg):
         raise NotifyError("%s için günlük veri yok" % sym)
     gmt = (res.get("meta") or {}).get("gmtoffset")
     out = {}
-    for ts, cl in zip(res["timestamp"], res["indicators"]["quote"][0]["close"]):
+    q = res["indicators"]["quote"][0]
+    for i, ts in enumerate(res["timestamp"]):
+        cl = q["close"][i]
         if cl is None:
             continue
         t = datetime.datetime.fromtimestamp(ts, datetime.timezone.utc)
         d = (t + datetime.timedelta(seconds=gmt)).date() if gmt is not None else \
             (t - datetime.timedelta(hours=ny_utc_offset(t.date()))).date()
-        out[d.isoformat()] = cl
+        if ohlc:
+            op, hi, lo = q["open"][i], q["high"][i], q["low"][i]
+            if None in (op, hi, lo):
+                continue
+            out[d.isoformat()] = (op, hi, lo, cl)
+        else:
+            out[d.isoformat()] = cl
     return out
 
 
@@ -678,6 +746,21 @@ def job_weekly(cfg, clock):
                     return r_txt(sum(xs) / len(xs)) if xs else "-"
                 lines.append("  %s yükselen günler: %d işlem, ort. %s · düşen günler: %d işlem, ort. %s" % (
                     sym, len(up), avg(up), len(dn), avg(dn)))
+    held = [r for r in rows if r.get("outcome") == "kapanış" and r.get("trail_r") not in ("", None)]
+    if held:
+        def tot(k, rr):
+            return r_txt(sum(float(r[k]) for r in rr))
+        sw = [r for r in held if r.get("swing_r") not in ("", None)]
+        lines.append("")
+        lines.append("Gün sonunda açık kalan %d işlem, başlangıçtan beri:" % len(held))
+        lines.append("  gün içi kapanış %s" % tot("r", held))
+        if sw:
+            lines.append("  2R hedefle bekleme %s (%d sonuçlanan; aynılarında gün içi %s)" % (
+                tot("swing_r", sw), len(sw), tot("r", sw)))
+        ho = sum(1 for r in held if r.get("hold_status") == "açık")
+        to = sum(1 for r in held if r.get("trail_status") == "açık")
+        lines.append("  sabit stop, hedefsiz %s (%d hâlâ açık)" % (tot("hold_r", held), ho))
+        lines.append("  takip eden stop %s (%d hâlâ açık)" % (tot("trail_r", held), to))
     if idx_err:
         lines.append("Endeks verisi eksik: %s" % "; ".join(idx_err))
     lines.append("Sanal kayıt, komisyon ve kayma dahil değil. Yatırım tavsiyesi değildir.")
