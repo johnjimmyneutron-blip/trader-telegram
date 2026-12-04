@@ -21,6 +21,7 @@ Her turda New York saatine bakar (yaz/kis saati kendiliginden dogru olur):
 Hicbir emir vermez. Mesajlar bilgi icindir, yatirim tavsiyesi degildir.
 """
 import argparse
+from collections import Counter
 import csv
 import gzip
 import datetime
@@ -58,7 +59,14 @@ DEFAULTS = {
     "tm_args": [],              # timemachine.py run icin ek argumanlar
     "journal": True,            # her simule edilen sinyali trader/journal.csv'ye yaz, ertesi gun sonucla
     "eval_offline": "",         # test icin: sonuclari bu Yahoo chart dosyasindan oku
+    "weekly_report": True,      # haftanin ilk islem gununde, sonuclar islendikten sonra haftalik rapor
+    "report_from": "07:00",     # New York: rapor bu saatten once gonderilmez (Turkiye 15:00, kis saati)
+    "index_symbols": ["SPY", "QQQ"],   # karsilastirma: S&P 500 ve Nasdaq 100 ETF'leri
+    "index_offline": {},        # test icin: {"SPY": "dosya.json"}
+    "r_dollars": 50,            # rapordaki dolar karsiligi: 1R = bu kadar dolar
 }
+REPORT_STATE = os.path.join("trader", "state", "report.json")
+REPORT_DIR = os.path.join("trader", "reports")
 JOURNAL = os.path.join("trader", "journal.csv")
 JFIELDS = ["date", "symbol", "signal_time", "entry", "stop", "target", "risk",
            "sim_target", "sim_stop", "sim_neither", "sim_avg_r", "hist_signals", "hist_target",
@@ -521,6 +529,167 @@ def job_swing(rows, cfg, clock, cache, failed):
     return lines
 
 
+# ---------- weekly report ----------
+
+def fetch_daily(sym, cfg):
+    """{New York date: close} for the last 3 months of daily bars."""
+    off = (cfg.get("index_offline") or {}).get(sym)
+    if off:
+        opener = gzip.open if off.endswith(".gz") else open
+        with opener(off, "rt", encoding="utf-8") as fh:
+            doc = json.load(fh)
+    else:
+        doc, last = None, None
+        for host in ("query2", "query1"):
+            url = "https://%s.finance.yahoo.com/v8/finance/chart/%s?range=3mo&interval=1d" % (host, sym)
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}),
+                                            timeout=30) as r:
+                    doc = json.loads(r.read().decode("utf-8"))
+                break
+            except (urllib.error.URLError, OSError, ValueError) as e:
+                last = e
+                time.sleep(1)
+        if doc is None:
+            raise NotifyError("%s verisi alınamadı: %s" % (sym, last))
+    res = ((doc.get("chart") or {}).get("result") or [None])[0]
+    if not res or not res.get("timestamp"):
+        raise NotifyError("%s için günlük veri yok" % sym)
+    gmt = (res.get("meta") or {}).get("gmtoffset")
+    out = {}
+    for ts, cl in zip(res["timestamp"], res["indicators"]["quote"][0]["close"]):
+        if cl is None:
+            continue
+        t = datetime.datetime.fromtimestamp(ts, datetime.timezone.utc)
+        d = (t + datetime.timedelta(seconds=gmt)).date() if gmt is not None else \
+            (t - datetime.timedelta(hours=ny_utc_offset(t.date()))).date()
+        out[d.isoformat()] = cl
+    return out
+
+
+def pct_txt(x):
+    return ("%+.2f" % (x * 100)).replace(".", ",").replace("-", "−") + "%"
+
+
+def first_n(rows, n=3):
+    by = {}
+    for r in rows:
+        by.setdefault(r["date"], []).append(r)
+    out = []
+    for d in by:
+        out += sorted(by[d], key=lambda r: (clock12_minutes(r["signal_time"]), r["symbol"]))[:n]
+    return out
+
+
+def stats_line(rows, label, usd):
+    xs = [float(r["r"]) for r in rows if r.get("r") not in ("", None)]
+    if not xs:
+        return "%s: işlem yok" % label
+    win = sum(1 for x in xs if x > 0) * 100 // len(xs)
+    return "%s: %d işlem · ort. %s · kazanan %%%d · toplam %s (~%s$)" % (
+        label, len(xs), r_txt(sum(xs) / len(xs)), win, r_txt(sum(xs)),
+        ("%+.0f" % (sum(xs) * usd)).replace("-", "−"))
+
+
+def job_weekly(cfg, clock):
+    """Last week's journal vs the index; Telegram + trader/reports/<week>.md"""
+    today = datetime.date.fromisoformat(clock["date"])
+    monday = today - datetime.timedelta(days=today.weekday())
+    week_start, week_end = monday - datetime.timedelta(days=7), monday - datetime.timedelta(days=1)
+    week_id = "%d-W%02d" % week_start.isocalendar()[:2]
+    st_doc = read_json(REPORT_STATE, {}) or {}
+    if st_doc.get("last_week") == week_id:
+        return None
+    rows = [r for r in journal_read() if r.get("r") not in ("", None)]
+    wk = [r for r in rows if week_start.isoformat() <= r["date"] <= week_end.isoformat()]
+    usd = float(cfg.get("r_dollars", 50))
+    idx, idx_err = {}, []
+    for sym in cfg.get("index_symbols", []):
+        try:
+            idx[sym] = fetch_daily(sym, cfg)
+        except NotifyError as e:
+            idx_err.append(str(e))
+
+    def ret(sym, d0, d1):
+        """close on the last trading day <= d1 vs the last close before d0"""
+        s = idx.get(sym) or {}
+        before = [d for d in s if d < d0]
+        upto = [d for d in s if d0 <= d <= d1]
+        if not before or not upto:
+            return None
+        return s[max(upto)] / s[max(before)] - 1
+
+    lines = ["Haftalık rapor: %s – %s" % (week_start.strftime("%d.%m"), (week_end - datetime.timedelta(days=2)).strftime("%d.%m.%Y"))]
+    if not wk:
+        lines.append("Bu hafta sonuçlanmış sinyal yok.")
+    else:
+        c = Counter(r["outcome"] for r in wk)
+        lines.append(stats_line(wk, "Tüm sinyaller", usd))
+        lines.append("  hedef %d · stop %d · gün sonu %d" % (c["hedef"], c["stop"], c["kapanış"]))
+        lines.append(stats_line(first_n(wk), "Günün ilk 3 sinyali", usd))
+        lines.append(stats_line([r for r in wk if r["filter"] == "1"], "Filtreyi geçenler", usd))
+        sw = [r for r in wk if r.get("swing_r") not in ("", None)]
+        if sw:
+            lines.append("Bekleseydik (%d sonuçlanan): gün içi %s → beklenseydi %s" % (
+                len(sw), r_txt(sum(float(r["r"]) for r in sw)), r_txt(sum(float(r["swing_r"]) for r in sw))))
+        lines.append("")
+        head = "Gün      sinyal  toplam  ort.   " + "  ".join("%-7s" % s for s in idx)
+        lines.append(head)
+        for d in sorted(set(r["date"] for r in wk)):
+            xs = [float(r["r"]) for r in wk if r["date"] == d]
+            cells = []
+            for sym in idx:
+                v = ret(sym, d, d)
+                cells.append("%-7s" % (pct_txt(v) if v is not None else "-"))
+            lines.append("%s  %3d  %7s %6s   %s" % (d[8:] + "." + d[5:7], len(xs), r_txt(sum(xs)),
+                                                    r_txt(sum(xs) / len(xs)), "  ".join(cells)))
+    wtxt = []
+    for sym in idx:
+        v = ret(sym, week_start.isoformat(), week_end.isoformat())
+        if v is not None:
+            wtxt.append("%s %s" % (sym, pct_txt(v)))
+    if wtxt:
+        lines.append("Endeks, hafta: " + " · ".join(wtxt))
+    # since the start
+    lines.append("")
+    lines.append(stats_line(rows, "Başlangıçtan beri", usd))
+    lines.append(stats_line(first_n(rows), "  günün ilk 3'ü", usd))
+    start = min(r["date"] for r in rows) if rows else None
+    if start:
+        stxt = []
+        for sym in idx:
+            v = ret(sym, start, week_end.isoformat())
+            if v is not None:
+                stxt.append("%s %s" % (sym, pct_txt(v)))
+        if stxt:
+            lines.append("  aynı dönemde endeks: " + " · ".join(stxt))
+        # up days vs down days of the first index
+        if idx:
+            sym = list(idx)[0]
+            up, dn = [], []
+            for d in sorted(set(r["date"] for r in rows)):
+                v = ret(sym, d, d)
+                if v is None:
+                    continue
+                xs = [float(r["r"]) for r in rows if r["date"] == d]
+                (up if v > 0 else dn).extend(xs)
+            if up or dn:
+                def avg(xs):
+                    return r_txt(sum(xs) / len(xs)) if xs else "-"
+                lines.append("  %s yükselen günler: %d işlem, ort. %s · düşen günler: %d işlem, ort. %s" % (
+                    sym, len(up), avg(up), len(dn), avg(dn)))
+    if idx_err:
+        lines.append("Endeks verisi eksik: %s" % "; ".join(idx_err))
+    lines.append("Sanal kayıt, komisyon ve kayma dahil değil. Yatırım tavsiyesi değildir.")
+    text = "\n".join(lines)
+    os.makedirs(REPORT_DIR, exist_ok=True)
+    with open(os.path.join(REPORT_DIR, week_id + ".md"), "w", encoding="utf-8") as fh:
+        fh.write("```\n" + text + "\n```\n")
+    st_doc["last_week"] = week_id
+    write_json(REPORT_STATE, st_doc)
+    return text
+
+
 def pct(x):
     return ("%.0f" % (x * 100)) if x >= 0.095 else ("%.1f" % (x * 100)).replace(".", ",")
 
@@ -692,6 +861,11 @@ def tick(a):
         if cfg.get("journal") and state.get("journal_checked") != clock["date"]:
             if guarded("sonuçlar", lambda: job_journal(cfg, clock)):
                 state["journal_checked"] = clock["date"]
+            write_json(STATE, state)
+        if cfg.get("weekly_report") and state.get("journal_checked") == clock["date"] \
+                and now_min >= minutes(cfg["report_from"]) and state.get("report_checked") != clock["date"]:
+            if guarded("haftalık rapor", lambda: job_weekly(cfg, clock)):
+                state["report_checked"] = clock["date"]
             write_json(STATE, state)
         if not state.get("scan_done") and minutes(cfg["scan_time"]) <= now_min < closes:
             if guarded("günlük tarama", lambda: job_daily(cfg, clock, now_arg, state)):
