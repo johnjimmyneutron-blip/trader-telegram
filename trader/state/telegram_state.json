@@ -1,9 +1,13 @@
 {
   "date": "2026-12-07",
   "triggered": [
+    "AMGN",
     "CDE",
+    "COIN",
     "DHR",
-    "DOCU"
+    "DOCU",
+    "SHOP",
+    "SPGI"
   ],
   "errors": [],
   "journal_checked": "2026-12-07",
