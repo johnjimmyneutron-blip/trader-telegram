@@ -1,6 +1,10 @@
 {
   "date": "2026-12-07",
-  "triggered": [],
+  "triggered": [
+    "CDE",
+    "DHR",
+    "DOCU"
+  ],
   "errors": [],
   "journal_checked": "2026-12-07",
   "report_checked": "2026-12-07",
