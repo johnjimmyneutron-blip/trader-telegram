@@ -1,22 +1,7 @@
 {
-  "date": "2026-12-04",
-  "triggered": [
-    "ACN",
-    "ALAB",
-    "COHR",
-    "CSCO",
-    "DELL",
-    "FTNT",
-    "IBM",
-    "INTC",
-    "LRCX",
-    "LSCC",
-    "QCOM",
-    "SNDK",
-    "VSXY"
-  ],
+  "date": "2026-12-07",
+  "triggered": [],
   "errors": [],
-  "journal_checked": "2026-12-04",
-  "report_checked": "2026-12-04",
-  "scan_done": true
+  "journal_checked": "2026-12-07",
+  "report_checked": "2026-12-07"
 }
