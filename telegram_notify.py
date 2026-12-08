@@ -2,7 +2,8 @@
 """telegram_notify.py: day-trader-skill ciktilarini Telegram'a gonderir.
 
 Bu dosya Belgeler\\trader klasorunde durur (trader-scanner, trader-alerts
-klasorlerinin yaninda). Ek paket gerekmez.
+klasorlerinin yaninda). Ek paket gerekmez; yalnizca haftalik PDF raporu matplotlib
+ister ve o yoksa gecici bir ortama kendisi kurar.
 
     python telegram_notify.py setup      # bot token + sohbet kimligi, bir kez
     python telegram_notify.py test       # deneme mesaji
@@ -11,12 +12,17 @@ klasorlerinin yaninda). Ek paket gerekmez.
     python telegram_notify.py run --dry-run   # gonderme, ekrana yaz
     python telegram_notify.py status
     python telegram_notify.py uninstall
+    python telegram_notify.py pdf        # gecen haftanin PDF raporu (--week 2026-W49, --mail)
 
 Her turda New York saatine bakar (yaz/kis saati kendiliginden dogru olur):
   1. Acilis oncesi (varsayilan 09:00 NY) gunluk tarama, gunde bir kez.
   2. 09:50 - 15:30 NY arasi: izleme listesinin en cok islem goren hisselerinde
      acilis araligi kirilimi. Her hisse gunde bir kez bildirilir.
   3. trader/alerts.json icindeki alarmlar (stop, hedef, gun sonu).
+
+Haftanin ilk islem gununde haftalik rapor Telegram'a gelir. E-posta ayarliysa
+(SMTP_USER, SMTP_PASS, MAIL_TO) ayni raporun ayrintili PDF'i de e-postayla gider;
+PDF'i weekly_pdf.py cizer.
 
 Hicbir emir vermez. Mesajlar bilgi icindir, yatirim tavsiyesi degildir.
 """
@@ -25,8 +31,13 @@ from collections import Counter
 import csv
 import gzip
 import datetime
+import html
 import json
 import os
+import re
+import shutil
+import smtplib
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -34,6 +45,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join("trader", "telegram.json")
@@ -64,7 +77,12 @@ DEFAULTS = {
     "index_symbols": ["SPY", "QQQ"],   # karsilastirma: S&P 500 ve Nasdaq 100 ETF'leri
     "index_offline": {},        # test icin: {"SPY": "dosya.json"}
     "r_dollars": 50,            # rapordaki dolar karsiligi: 1R = bu kadar dolar
+    "weekly_pdf": True,         # e-posta ayarliysa haftalik raporun ayrintili PDF'ini e-postayla gonder
+    "pdf_requirement": "matplotlib>=3.6,<4",   # PDF'i cizen kutuphane; yoksa gecici bir ortama kurulur
 }
+# Gizli degerler: PDF'i cizen ve kutuphane kuran yardimci surecler bunlari gormez.
+SECRET_ENV = ("TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID", "SMTP_USER", "SMTP_PASS", "MAIL_TO", "MAIL_FROM",
+              "SMTP_HOST", "SMTP_PORT", "SMTP_SECURITY")
 REPORT_STATE = os.path.join("trader", "state", "report.json")
 REPORT_DIR = os.path.join("trader", "reports")
 JOURNAL = os.path.join("trader", "journal.csv")
@@ -659,24 +677,61 @@ def stats_line(rows, label, usd):
         ("%+.0f" % (sum(xs) * usd)).replace("-", "−"))
 
 
+def week_bounds(today, week=None):
+    """(Monday, Sunday, id) of the week before `today`, or of an ISO week written like 2026-W49."""
+    if week:
+        try:
+            year, number = week.upper().split("-W")
+            monday = datetime.date.fromisocalendar(int(year), int(number), 1)
+        except ValueError:
+            raise NotifyError("hafta 2026-W49 biçiminde yazılmalı: %s" % week)
+    else:
+        monday = today - datetime.timedelta(days=today.weekday() + 7)
+    return monday, monday + datetime.timedelta(days=6), "%d-W%02d" % monday.isocalendar()[:2]
+
+
+def week_span(week_start, week_end):
+    return "%s – %s" % (week_start.strftime("%d.%m"), (week_end - datetime.timedelta(days=2)).strftime("%d.%m.%Y"))
+
+
+_INDEX_CACHE = {}
+
+
+def load_index(cfg):
+    """Daily closes of the comparison indexes, fetched once per run -> ({symbol: {date: close}}, errors)."""
+    idx, errors = {}, []
+    for sym in cfg.get("index_symbols", []):
+        try:
+            if sym not in _INDEX_CACHE:
+                _INDEX_CACHE[sym] = fetch_daily(sym, cfg, rng="5y")
+            idx[sym] = _INDEX_CACHE[sym]
+        except NotifyError as e:
+            errors.append(str(e))
+    return idx, errors
+
+
 def job_weekly(cfg, clock):
     """Last week's journal vs the index; Telegram + trader/reports/<week>.md"""
-    today = datetime.date.fromisoformat(clock["date"])
-    monday = today - datetime.timedelta(days=today.weekday())
-    week_start, week_end = monday - datetime.timedelta(days=7), monday - datetime.timedelta(days=1)
-    week_id = "%d-W%02d" % week_start.isocalendar()[:2]
+    week_start, week_end, week_id = week_bounds(datetime.date.fromisoformat(clock["date"]))
     st_doc = read_json(REPORT_STATE, {}) or {}
     if st_doc.get("last_week") == week_id:
         return None
-    rows = [r for r in journal_read() if r.get("r") not in ("", None)]
-    wk = [r for r in rows if week_start.isoformat() <= r["date"] <= week_end.isoformat()]
+    text = weekly_text(cfg, week_start, week_end)
+    os.makedirs(REPORT_DIR, exist_ok=True)
+    with open(os.path.join(REPORT_DIR, week_id + ".md"), "w", encoding="utf-8") as fh:
+        fh.write("```\n" + text + "\n```\n")
+    st_doc = read_json(REPORT_STATE, {}) or {}
+    st_doc["last_week"] = week_id
+    write_json(REPORT_STATE, st_doc)
+    return text
+
+
+def weekly_text(cfg, week_start, week_end):
+    """The weekly report as text, for the week that ends on week_end (later records are left out)."""
+    rows = [r for r in journal_read() if r.get("r") not in ("", None) and r["date"] <= week_end.isoformat()]
+    wk = [r for r in rows if week_start.isoformat() <= r["date"]]
     usd = float(cfg.get("r_dollars", 50))
-    idx, idx_err = {}, []
-    for sym in cfg.get("index_symbols", []):
-        try:
-            idx[sym] = fetch_daily(sym, cfg)
-        except NotifyError as e:
-            idx_err.append(str(e))
+    idx, idx_err = load_index(cfg)
 
     def ret(sym, d0, d1):
         """close on the last trading day <= d1 vs the last close before d0"""
@@ -687,7 +742,7 @@ def job_weekly(cfg, clock):
             return None
         return s[max(upto)] / s[max(before)] - 1
 
-    lines = ["Haftalık rapor: %s – %s" % (week_start.strftime("%d.%m"), (week_end - datetime.timedelta(days=2)).strftime("%d.%m.%Y"))]
+    lines = ["Haftalık rapor: %s" % week_span(week_start, week_end)]
     if not wk:
         lines.append("Bu hafta sonuçlanmış sinyal yok.")
     else:
@@ -764,13 +819,209 @@ def job_weekly(cfg, clock):
     if idx_err:
         lines.append("Endeks verisi eksik: %s" % "; ".join(idx_err))
     lines.append("Sanal kayıt, komisyon ve kayma dahil değil. Yatırım tavsiyesi değildir.")
-    text = "\n".join(lines)
-    os.makedirs(REPORT_DIR, exist_ok=True)
-    with open(os.path.join(REPORT_DIR, week_id + ".md"), "w", encoding="utf-8") as fh:
-        fh.write("```\n" + text + "\n```\n")
-    st_doc["last_week"] = week_id
+    return "\n".join(lines)
+
+
+# ---------- weekly report as a PDF, by e-mail ----------
+
+def mail_settings(cfg):
+    """SMTP settings from the environment (GitHub secrets) or the local config.
+    None when e-mail is not set up: then nothing below runs."""
+    def pick(env, key, default=""):
+        return str(os.environ.get(env) or cfg.get(key) or default).strip()
+    user, password = pick("SMTP_USER", "smtp_user"), pick("SMTP_PASS", "smtp_pass")
+    to = [x for x in re.split(r"[,;\s]+", pick("MAIL_TO", "mail_to")) if x]
+    if not (user and password and to):
+        return None
+    host = pick("SMTP_HOST", "smtp_host", "smtp.gmail.com")
+    try:
+        port = int(pick("SMTP_PORT", "smtp_port", "465"))
+    except ValueError:
+        raise NotifyError("SMTP_PORT bir sayı olmalı")
+    security = pick("SMTP_SECURITY", "smtp_security", "auto").lower()
+    if "gmail" in host or "google" in host:
+        password = password.replace(" ", "")        # Google shows its app passwords in four groups
+    return {"host": host, "port": port, "user": user, "password": password, "to": to,
+            "sender": pick("MAIL_FROM", "mail_from", user),
+            "ssl": security == "ssl" or (security == "auto" and port == 465)}
+
+
+def scrub(text, ms):
+    """No address and no password in anything that is logged: the log is committed to the repository."""
+    text = str(text)
+    for secret in [ms["password"], ms["user"], ms["sender"]] + list(ms["to"]):
+        if secret:
+            text = text.replace(secret, "***")
+    return re.sub(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", "***", text)
+
+
+def send_mail(ms, subject, text, html_body=None, attachments=()):
+    """One message with PDF attachments [(path, file name)] over SMTP. Standard library only.
+    Returns how many recipients the server turned down while it accepted the others."""
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = formataddr(("Trader raporu", ms["sender"]))
+    msg["To"] = ", ".join(ms["to"])
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=ms["sender"].rsplit("@", 1)[-1] or "localhost")
+    msg.set_content(text)
+    if html_body:
+        msg.add_alternative(html_body, subtype="html")
+    for path, name in attachments:
+        with open(path, "rb") as fh:
+            msg.add_attachment(fh.read(), maintype="application", subtype="pdf", filename=name)
+    context = ssl.create_default_context()
+    sent, refused = False, {}
+    try:
+        if ms["ssl"]:
+            server = smtplib.SMTP_SSL(ms["host"], ms["port"], timeout=45, context=context)
+        else:
+            server = smtplib.SMTP(ms["host"], ms["port"], timeout=45)
+        with server:
+            if not ms["ssl"]:
+                server.starttls(context=context)
+            server.login(ms["user"], ms["password"])
+            refused = server.send_message(msg, from_addr=ms["sender"], to_addrs=ms["to"])
+            sent = True
+    except smtplib.SMTPAuthenticationError as e:
+        detail = e.smtp_error.decode("utf-8", "replace") if isinstance(e.smtp_error, bytes) else str(e.smtp_error)
+        raise NotifyError("e-posta sunucusu girişi kabul etmedi; SMTP_USER ve SMTP_PASS doğru mu? (Gmail hesap "
+                          "şifresini değil, uygulama şifresini ister): %s" % scrub("%s %s" % (e.smtp_code, detail), ms)[:200])
+    except (smtplib.SMTPException, OSError) as e:
+        if not sent:                # an error while saying goodbye does not undo a message the server took
+            raise NotifyError("e-posta gönderilemedi: %s" % scrub("%s: %s" % (type(e).__name__, e), ms)[:300])
+    return len(refused or {})
+
+
+def clean_env():
+    """The environment for helper processes that run third-party code: everything except the secrets."""
+    env = {k: v for k, v in os.environ.items() if k not in SECRET_ENV}
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
+def _helper(cmd, timeout, deadline=None):
+    """Run a helper process without the secrets -> (exit code, stdout, the telling lines of stderr).
+    deadline: a time.time() value that caps the timeout, shared by a chain of helpers."""
+    if deadline is not None:
+        timeout = min(timeout, deadline - time.time())
+        if timeout < 2:
+            return 124, "", "ayrılan süre doldu"
+    try:
+        p = subprocess.run(cmd, capture_output=True, timeout=timeout, env=clean_env(), creationflags=NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        return 124, "", "%d saniyede bitmedi" % timeout
+    except OSError as e:
+        return 127, "", str(e)
+    err = [ln.strip() for ln in p.stderr.decode("utf-8", "replace").splitlines() if ln.strip()]
+    telling = [ln for ln in err if "error" in ln.lower()] or err
+    return p.returncode, p.stdout.decode("utf-8", "replace"), " / ".join(telling[-2:])
+
+
+def pdf_python(cfg, deadline=None):
+    """A Python that can import matplotlib: this one if it already can; otherwise a private
+    environment in the temp folder (outside the repository), created and filled on first use.
+    The system Python of the GitHub runner refuses plain `pip install`, hence the environment."""
+    def can_draw(py):
+        return _helper([py, "-c", "import matplotlib"], 120, deadline)[0] == 0
+    me = child_python()
+    if can_draw(me):
+        return me
+    requirement = cfg.get("pdf_requirement") or "matplotlib"
+    venv = os.path.join(tempfile.gettempdir(), "trader-pdf-venv")
+    vpy = os.path.join(venv, "Scripts", "python.exe") if os.name == "nt" else os.path.join(venv, "bin", "python")
+    if os.path.exists(vpy) and can_draw(vpy):
+        return vpy
+    problems = []
+    shutil.rmtree(venv, ignore_errors=True)
+    code, _, err = _helper([me, "-m", "venv", venv], 180, deadline)
+    if code == 0 and os.path.exists(vpy):
+        code, _, err = _helper([vpy, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                                requirement], 300, deadline)
+        if code == 0 and can_draw(vpy):
+            return vpy
+    problems.append("venv: %s" % (err or "kod %d" % code))
+    for extra in (["--break-system-packages"], []):         # last resort: this Python's own user folder
+        code, _, err = _helper([me, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--user"]
+                               + extra + [requirement], 300, deadline)
+        if code == 0 and can_draw(me):
+            return me
+        problems.append("pip: %s" % (err or "kod %d" % code))
+    raise NotifyError("PDF için matplotlib kurulamadı (%s)" % "; ".join(problems)[:500])
+
+
+def build_weekly_pdf(cfg, week_start, week_end, week_id, idx):
+    """Draw the week's PDF with weekly_pdf.py in a separate process -> (path, number of pages)."""
+    script = os.path.join(HERE, "weekly_pdf.py")
+    if not os.path.exists(script):
+        raise NotifyError("weekly_pdf.py bulunamadı (telegram_notify.py ile aynı klasörde olmalı)")
+    rows = [dict(r) for r in journal_read() if r.get("r") not in ("", None) and r["date"] <= week_end.isoformat()]
+    for r in rows:
+        r["signal_min"] = clock12_minutes(r["signal_time"])
+        r["local_time"] = local_hhmm(datetime.date.fromisoformat(r["date"]), r["signal_min"])
+    first = min([r["date"] for r in rows] + [week_start.isoformat()])
+    cut = (datetime.date.fromisoformat(first) - datetime.timedelta(days=14)).isoformat()
+    now = datetime.datetime.now().astimezone()
+    data = {"week_id": week_id, "week_start": week_start.isoformat(), "week_end": week_end.isoformat(),
+            "generated": now.strftime("%d.%m.%Y %H:%M"),
+            "time_label": "Türkiye saati" if now.utcoffset() == datetime.timedelta(hours=3) else "yerel saat",
+            "r_dollars": cfg.get("r_dollars", 50),
+            "index": {sym: {d: c for d, c in series.items() if d >= cut} for sym, series in idx.items()},
+            "rows": rows}
+    out = os.path.abspath(os.path.join(REPORT_DIR, week_id + ".pdf"))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="rapor-")
+    deadline = time.time() + 7 * 60         # installing and drawing together: seven minutes at most
+    try:
+        src = os.path.join(tmp, "veri.json")
+        with open(src, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        code, stdout, err = _helper([pdf_python(cfg, deadline), script, "--input", src, "--out", out], 180, deadline)
+        if code != 0 or not os.path.exists(out):
+            raise NotifyError("PDF üretilemedi: %s" % (err or "kod %d" % code)[-300:])
+        try:
+            pages = json.loads(stdout.strip().splitlines()[-1]).get("pages")
+        except (ValueError, IndexError):
+            pages = None
+        return out, pages
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def job_weekly_mail(cfg, clock, force=False, week=None, dry=False):
+    """Last week's report as a PDF, sent by e-mail once per week (force: send it again)."""
+    ms = mail_settings(cfg)
+    if not ms:
+        return None
+    week_start, week_end, week_id = week_bounds(datetime.date.fromisoformat(clock["date"]), week)
+    if not force and (read_json(REPORT_STATE, {}) or {}).get("mailed_week") == week_id:
+        return None
+    try:
+        text = weekly_text(cfg, week_start, week_end)
+        idx, _ = load_index(cfg)
+        pdf, pages = build_weekly_pdf(cfg, week_start, week_end, week_id, idx)
+        span = week_span(week_start, week_end)
+        intro = "Haftalık raporun ayrıntılı hali ekteki PDF'te%s. Özeti:" % (" (%d sayfa)" % pages if pages else "")
+        page = ('<p style="font-family:sans-serif">%s</p><pre style="font-family:Consolas,Menlo,monospace;'
+                'font-size:13px">%s</pre>' % (html.escape(intro), html.escape(text)))
+        refused = 0
+        if dry:
+            print("----- e-posta (gönderilmedi) -----\nKonu: Haftalık rapor: %s\nEk: %s\n%s" % (span, pdf, intro))
+        else:
+            refused = send_mail(ms, "Haftalık rapor: %s" % span, intro + "\n\n" + text, page,
+                                [(pdf, "haftalik-rapor-%s.pdf" % week_id)])
+    except NotifyError:
+        raise
+    except Exception as e:          # an optional job must never stop the signals: report it like any failure
+        raise NotifyError("haftalık e-postada beklenmeyen hata: %s" % scrub("%s: %s" % (type(e).__name__, e), ms)[:300])
+    st_doc = read_json(REPORT_STATE, {}) or {}
+    st_doc["mailed_week"] = week_id
     write_json(REPORT_STATE, st_doc)
-    return text
+    if dry:
+        return "Haftalık rapor PDF'i hazırlandı (%s); deneme olduğu için e-posta gönderilmedi." % span
+    note = " Sunucu %d alıcı adresini kabul etmedi; MAIL_TO değerini kontrol et." % refused if refused else ""
+    return "Haftalık rapor e-postayla gönderildi: %s (PDF%s).%s" % (
+        span, ", %d sayfa" % pages if pages else "", note)
 
 
 def pct(x):
@@ -906,12 +1157,19 @@ def tick(a):
     os.chdir(HERE)
     cfg = load_config()
     now_arg = ["--now", a.now] if a.now else []
-    if os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < 15 * 60:
+    try:
+        with open(LOCK) as fh:
+            started = float(fh.read().split()[-1])
+    except (OSError, ValueError, IndexError):
+        started = 0.0
+    # the lock's age comes from the time written inside it: a checkout gives every file today's date,
+    # so a lock that was ever committed would look fresh for ever if its file date were trusted
+    if 0 <= time.time() - started < 20 * 60:
         log("önceki tur hâlâ çalışıyor, bu tur atlandı")
         return 0
     os.makedirs(os.path.dirname(LOCK), exist_ok=True)
     with open(LOCK, "w") as fh:
-        fh.write(str(os.getpid()))
+        fh.write("%d %d" % (os.getpid(), time.time()))
     try:
         clock = market_clock(now_arg)
         if not clock.get("opens"):
@@ -949,6 +1207,11 @@ def tick(a):
                 and now_min >= minutes(cfg["report_from"]) and state.get("report_checked") != clock["date"]:
             if guarded("haftalık rapor", lambda: job_weekly(cfg, clock)):
                 state["report_checked"] = clock["date"]
+            write_json(STATE, state)
+        if cfg.get("weekly_pdf") and state.get("journal_checked") == clock["date"] \
+                and now_min >= minutes(cfg["report_from"]) and state.get("mail_tries", 0) < 3:
+            if not guarded("haftalık e-posta", lambda: job_weekly_mail(cfg, clock, dry=a.dry_run)):
+                state["mail_tries"] = state.get("mail_tries", 0) + 1     # at most three attempts a day
             write_json(STATE, state)
         if not state.get("scan_done") and minutes(cfg["scan_time"]) <= now_min < closes:
             if guarded("günlük tarama", lambda: job_daily(cfg, clock, now_arg, state)):
@@ -1003,9 +1266,42 @@ def cmd_setup(a):
 
 
 def cmd_test(a):
+    """A Telegram test message; when e-mail is set up, last week's PDF is e-mailed as well."""
     os.chdir(HERE)
-    send(load_config(), "Deneme mesajı: bağlantı çalışıyor.", a.dry_run)
+    cfg = load_config()
+    lines, code = ["Deneme mesajı: bağlantı çalışıyor."], 0
+    try:
+        if mail_settings(cfg):
+            try:
+                today = market_clock([])["date"]
+            except NotifyError:
+                today = datetime.date.today().isoformat()
+            lines.append(job_weekly_mail(cfg, {"date": today}, force=True, dry=a.dry_run))
+        else:
+            lines.append("E-posta ayarlı değil (SMTP_USER, SMTP_PASS, MAIL_TO); PDF gönderilmedi.")
+    except NotifyError as e:
+        log("e-posta denemesi HATA: %s" % e)
+        lines.append("E-posta denemesi başarısız: %s" % e)
+        code = 2
+    send(cfg, "\n".join(lines), a.dry_run)
     print("Gönderildi.")
+    return code
+
+
+def cmd_pdf(a):
+    """Build the PDF of last week (or of --week); --mail sends it as well."""
+    os.chdir(HERE)
+    cfg = load_config()
+    today = datetime.date.fromisoformat(a.now.split()[0]) if a.now else datetime.date.today()
+    if a.mail:
+        if not mail_settings(cfg):
+            raise NotifyError("e-posta ayarlı değil: SMTP_USER, SMTP_PASS ve MAIL_TO gerekli")
+        print(job_weekly_mail(cfg, {"date": today.isoformat()}, force=True, week=a.week))
+        return 0
+    week_start, week_end, week_id = week_bounds(today, a.week)
+    idx, errors = load_index(cfg)
+    out, pages = build_weekly_pdf(cfg, week_start, week_end, week_id, idx)
+    print("%s (%s sayfa)%s" % (out, pages, "; endeks verisi eksik: %s" % "; ".join(errors) if errors else ""))
     return 0
 
 
@@ -1060,6 +1356,11 @@ def main():
     p = sub.add_parser("test")
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(fn=cmd_test)
+    p = sub.add_parser("pdf")
+    p.add_argument("--week", help="ISO hafta, örn. 2026-W49 (yazılmazsa geçen hafta)")
+    p.add_argument("--mail", action="store_true", help="PDF'i e-postayla da gönder")
+    p.add_argument("--now", help='tarihi sabitle: "2026-12-07"')
+    p.set_defaults(fn=cmd_pdf)
     for name, fn in (("setup", cmd_setup), ("install", cmd_install), ("uninstall", cmd_uninstall),
                      ("status", cmd_status)):
         sub.add_parser(name).set_defaults(fn=fn)
