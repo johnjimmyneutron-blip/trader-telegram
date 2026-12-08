@@ -2,8 +2,10 @@
   "date": "2026-12-08",
   "triggered": [
     "ABNB",
+    "ADP",
     "AXON",
     "BAH",
+    "CMCSA",
     "CRM",
     "CSCO",
     "MA",
@@ -12,9 +14,11 @@
     "NOW",
     "PG",
     "RBLX",
+    "REGN",
     "S",
     "TEAM",
-    "V"
+    "V",
+    "VZ"
   ],
   "errors": [],
   "journal_checked": "2026-12-08",
