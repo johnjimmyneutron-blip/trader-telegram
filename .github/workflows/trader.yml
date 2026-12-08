@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: "Deneme mesaji gonder"
+        description: "Deneme mesaji gonder (e-posta ayarliysa gecen haftanin PDF'i de gider)"
         type: boolean
         default: true
 
@@ -23,10 +23,16 @@ concurrency:
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # Haftalik PDF raporunun e-postasi. Ilk ucu zorunlu; son ikisi yalnizca Gmail disi bir sunucu icin.
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+      MAIL_TO: ${{ secrets.MAIL_TO }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
       TZ: Europe/Istanbul
     steps:
       - uses: actions/checkout@v4
@@ -43,5 +49,6 @@ jobs:
         run: |
           git config user.name "trader-bot"
           git config user.email "trader-bot@users.noreply.github.com"
+          rm -f trader/state/telegram.lock
           git add -A trader
           git diff --cached --quiet || (git commit -q -m "durum" && git push -q)
