@@ -1,6 +1,17 @@
 {
   "date": "2026-12-08",
-  "triggered": [],
+  "triggered": [
+    "ABNB",
+    "AXON",
+    "BAH",
+    "CRM",
+    "CSCO",
+    "MSFT",
+    "NOW",
+    "RBLX",
+    "S",
+    "TEAM"
+  ],
   "errors": [],
   "journal_checked": "2026-12-08",
   "report_checked": "2026-12-08",
