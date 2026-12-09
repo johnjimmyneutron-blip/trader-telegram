@@ -1,6 +1,17 @@
 {
   "date": "2026-12-09",
-  "triggered": [],
+  "triggered": [
+    "ABBV",
+    "CHTR",
+    "IBM",
+    "MA",
+    "MSTR",
+    "NDAQ",
+    "PLTR",
+    "REGN",
+    "V",
+    "VRSK"
+  ],
   "errors": [],
   "journal_checked": "2026-12-09",
   "report_checked": "2026-12-09",
