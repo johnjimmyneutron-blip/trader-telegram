@@ -3,12 +3,17 @@
   "triggered": [
     "ABBV",
     "CHTR",
+    "CMCSA",
+    "COF",
+    "HPE",
     "IBM",
     "MA",
     "MSTR",
     "NDAQ",
     "PLTR",
+    "RBLX",
     "REGN",
+    "SKHY",
     "V",
     "VRSK"
   ],
