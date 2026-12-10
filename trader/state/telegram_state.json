@@ -1,6 +1,9 @@
 {
   "date": "2026-12-10",
-  "triggered": [],
+  "triggered": [
+    "CHTR",
+    "SPCX"
+  ],
   "errors": [],
   "journal_checked": "2026-12-10",
   "report_checked": "2026-12-10",
