@@ -1,0 +1,64 @@
+name: Backtest
+
+# Elle calistirilir: Actions > Backtest > Run workflow. Tarihler bos birakilirsa son 60 gun.
+# Sonuclar main'e degil 'backtest' dalina yazilir; boylece 5 dakikada bir calisan Trader Telegram ile cakismaz.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Baslangic tarihi (YYYY-AA-GG). Bos: son 60 gun"
+        required: false
+        default: ""
+      end:
+        description: "Bitis tarihi (YYYY-AA-GG). Bos: dun"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trader-backtest
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+      MAIL_TO: ${{ secrets.MAIL_TO }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      BT_START: ${{ inputs.start }}
+      BT_END: ${{ inputs.end }}
+      TZ: Europe/Istanbul
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Backtest
+        run: python3 backtest.py --start "$BT_START" --end "$BT_END"
+
+      - name: Sonuclari backtest dalina kaydet
+        if: always()
+        run: |
+          [ -d bt-out ] || exit 0
+          mv bt-out "$RUNNER_TEMP/bt-out"
+          git config user.name "trader-bot"
+          git config user.email "trader-bot@users.noreply.github.com"
+          if git fetch -q origin backtest 2>/dev/null; then
+            git checkout -q -B backtest FETCH_HEAD
+          else
+            git checkout -q -B backtest
+          fi
+          mkdir -p trader/backtest
+          cp -r "$RUNNER_TEMP/bt-out/." trader/backtest/
+          git add trader/backtest
+          git diff --cached --quiet || (git commit -q -m "backtest" && git push -q origin backtest)
