@@ -3,6 +3,7 @@
   "triggered": [
     "APP",
     "CHTR",
+    "MOD",
     "SPCX"
   ],
   "errors": [],
