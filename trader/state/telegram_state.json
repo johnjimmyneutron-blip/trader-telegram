@@ -3,6 +3,7 @@
   "triggered": [
     "APP",
     "CHTR",
+    "INSM",
     "MOD",
     "SPCX"
   ],
