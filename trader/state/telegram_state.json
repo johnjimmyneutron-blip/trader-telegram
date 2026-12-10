@@ -1,28 +1,6 @@
 {
-  "date": "2026-12-09",
-  "triggered": [
-    "ABBV",
-    "AXON",
-    "CHTR",
-    "CMCSA",
-    "COF",
-    "CSCO",
-    "HPE",
-    "IBM",
-    "MA",
-    "MSTR",
-    "NDAQ",
-    "PLTR",
-    "RBLX",
-    "REGN",
-    "SKHY",
-    "SNOW",
-    "V",
-    "VRSK",
-    "XOM"
-  ],
+  "date": "2026-12-10",
+  "triggered": [],
   "errors": [],
-  "journal_checked": "2026-12-09",
-  "report_checked": "2026-12-09",
-  "scan_done": true
+  "journal_checked": "2026-12-10"
 }
