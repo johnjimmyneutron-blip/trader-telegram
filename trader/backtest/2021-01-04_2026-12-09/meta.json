@@ -1,0 +1,18 @@
+{
+ "start": "2021-01-04",
+ "end": "2026-12-09",
+ "max_watch": 40,
+ "sim_max": 12,
+ "universe": 5910,
+ "created": "2026-12-10T13:03:12.676890+00:00",
+ "stats": {
+  "symbols_with_data": 5909,
+  "days": 1491,
+  "signals": 33776,
+  "refused": 1,
+  "skipped_symbols": 0,
+  "calls": 7642,
+  "seconds": 3512,
+  "hold_days": 20
+ }
+}
