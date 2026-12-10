@@ -1,6 +1,7 @@
 {
   "date": "2026-12-10",
   "triggered": [
+    "APP",
     "CHTR",
     "SPCX"
   ],
