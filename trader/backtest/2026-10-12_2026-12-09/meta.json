@@ -4,14 +4,14 @@
  "max_watch": 40,
  "sim_max": 12,
  "universe": 5910,
- "created": "2026-12-10T11:53:57.434170+00:00",
+ "created": "2026-12-10T11:58:24.628703+00:00",
  "stats": {
   "symbols_with_data": 5909,
   "days": 42,
   "signals": 887,
   "skipped_symbols": 0,
   "calls": 310,
-  "seconds": 160,
+  "seconds": 256,
   "hold_days": 20
  }
 }
