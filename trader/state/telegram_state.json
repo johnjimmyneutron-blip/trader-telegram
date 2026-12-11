@@ -1,9 +1,13 @@
 {
   "date": "2026-12-11",
   "triggered": [
+    "BIRK",
     "GKOS",
     "LPLA",
-    "MOD"
+    "MOD",
+    "RKT",
+    "ROST",
+    "VKTX"
   ],
   "errors": [],
   "journal_checked": "2026-12-11",
