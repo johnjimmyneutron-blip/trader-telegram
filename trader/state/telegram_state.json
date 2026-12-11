@@ -1,15 +1,6 @@
 {
-  "date": "2026-12-10",
-  "triggered": [
-    "APP",
-    "CHTR",
-    "DIS",
-    "INSM",
-    "MOD",
-    "SPCX"
-  ],
+  "date": "2026-12-11",
+  "triggered": [],
   "errors": [],
-  "journal_checked": "2026-12-10",
-  "report_checked": "2026-12-10",
-  "scan_done": true
+  "journal_checked": "2026-12-11"
 }
