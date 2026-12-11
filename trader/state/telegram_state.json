@@ -1,6 +1,9 @@
 {
   "date": "2026-12-11",
-  "triggered": [],
+  "triggered": [
+    "GKOS",
+    "MOD"
+  ],
   "errors": [],
   "journal_checked": "2026-12-11",
   "report_checked": "2026-12-11",
