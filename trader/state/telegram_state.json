@@ -1,33 +1,7 @@
 {
-  "date": "2026-12-11",
-  "triggered": [
-    "ALNY",
-    "BAC",
-    "BAH",
-    "BIRK",
-    "CFG",
-    "COF",
-    "CPRT",
-    "CRM",
-    "FITB",
-    "GKOS",
-    "ITT",
-    "LHX",
-    "LPLA",
-    "MOD",
-    "P",
-    "PATH",
-    "PL",
-    "PNC",
-    "RKT",
-    "ROST",
-    "SPHR",
-    "TFC",
-    "USB",
-    "VKTX"
-  ],
+  "date": "2026-12-14",
+  "triggered": [],
   "errors": [],
-  "journal_checked": "2026-12-11",
-  "report_checked": "2026-12-11",
-  "scan_done": true
+  "journal_checked": "2026-12-14",
+  "report_checked": "2026-12-14"
 }
