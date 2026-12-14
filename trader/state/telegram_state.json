@@ -1,6 +1,16 @@
 {
   "date": "2026-12-14",
-  "triggered": [],
+  "triggered": [
+    "AAL",
+    "C",
+    "COF",
+    "HBAN",
+    "LSCC",
+    "RBLX",
+    "SHOP",
+    "SKHY",
+    "WDC"
+  ],
   "errors": [],
   "journal_checked": "2026-12-14",
   "report_checked": "2026-12-14",
