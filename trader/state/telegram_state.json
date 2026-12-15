@@ -1,25 +1,7 @@
 {
-  "date": "2026-12-14",
-  "triggered": [
-    "AAL",
-    "AMGN",
-    "C",
-    "COF",
-    "FER",
-    "GME",
-    "HBAN",
-    "HWM",
-    "INSM",
-    "LPLA",
-    "LSCC",
-    "NOW",
-    "RBLX",
-    "SHOP",
-    "SKHY",
-    "WDC"
-  ],
-  "errors": [],
-  "journal_checked": "2026-12-14",
-  "report_checked": "2026-12-14",
-  "scan_done": true
+  "date": "2026-12-15",
+  "triggered": [],
+  "errors": [
+    "sonuçlar"
+  ]
 }
