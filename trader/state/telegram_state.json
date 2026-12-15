@@ -3,8 +3,10 @@
   "triggered": [
     "BAC",
     "COP",
+    "CVX",
     "RBLX",
-    "SPOT"
+    "SPOT",
+    "XOM"
   ],
   "errors": [
     "sonuçlar"
