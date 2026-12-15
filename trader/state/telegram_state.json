@@ -1,6 +1,9 @@
 {
   "date": "2026-12-15",
-  "triggered": [],
+  "triggered": [
+    "COP",
+    "SPOT"
+  ],
   "errors": [
     "sonuçlar"
   ],
