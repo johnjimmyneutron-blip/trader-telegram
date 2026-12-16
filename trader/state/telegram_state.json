@@ -1,6 +1,8 @@
 {
   "date": "2026-12-16",
-  "triggered": [],
+  "triggered": [
+    "HUM"
+  ],
   "errors": [],
   "journal_checked": "2026-12-16",
   "report_checked": "2026-12-16",
