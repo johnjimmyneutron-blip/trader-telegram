@@ -3,7 +3,8 @@
   "triggered": [
     "ADBE",
     "AMT",
-    "HUM"
+    "HUM",
+    "PPL"
   ],
   "errors": [],
   "journal_checked": "2026-12-16",
