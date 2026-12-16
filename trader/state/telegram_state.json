@@ -1,26 +1,6 @@
 {
-  "date": "2026-12-15",
-  "triggered": [
-    "ANET",
-    "APP",
-    "BAC",
-    "CDNS",
-    "COP",
-    "CVX",
-    "DDOG",
-    "HWM",
-    "LSCC",
-    "RBLX",
-    "RKLB",
-    "SHOP",
-    "SPOT",
-    "WMB",
-    "XOM"
-  ],
-  "errors": [
-    "sonuçlar"
-  ],
-  "journal_checked": "2026-12-15",
-  "report_checked": "2026-12-15",
-  "scan_done": true
+  "date": "2026-12-16",
+  "triggered": [],
+  "errors": [],
+  "journal_checked": "2026-12-16"
 }
