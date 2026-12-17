@@ -1,7 +1,24 @@
 {
   "date": "2026-12-17",
-  "triggered": [],
-  "errors": [],
+  "triggered": [
+    "ADI",
+    "AMD",
+    "ARM",
+    "ASML",
+    "AVGO",
+    "BA",
+    "CRWD",
+    "CSCO",
+    "CVX",
+    "MSTR",
+    "NVDA",
+    "PLTR",
+    "WFC",
+    "XOM"
+  ],
+  "errors": [
+    "kırılım"
+  ],
   "journal_checked": "2026-12-17",
   "report_checked": "2026-12-17",
   "scan_done": true
