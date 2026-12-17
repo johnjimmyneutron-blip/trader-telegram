@@ -1,26 +1,6 @@
 {
-  "date": "2026-12-16",
-  "triggered": [
-    "ADBE",
-    "AMT",
-    "AXP",
-    "BAC",
-    "BMY",
-    "BSX",
-    "C",
-    "COP",
-    "CVX",
-    "HUM",
-    "JPM",
-    "LSCC",
-    "MPC",
-    "MS",
-    "MSFT",
-    "PPL",
-    "WFC"
-  ],
+  "date": "2026-12-17",
+  "triggered": [],
   "errors": [],
-  "journal_checked": "2026-12-16",
-  "report_checked": "2026-12-16",
-  "scan_done": true
+  "journal_checked": "2026-12-17"
 }
