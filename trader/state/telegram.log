@@ -352,3 +352,4 @@
 2026-12-17 17:02:33  günlük tarama: mesaj gönderildi
 2026-12-17 17:50:44  kırılım HATA: Telegram'a ulaşılamadı (sendMessage): <urlopen error [Errno 104] Connection reset by peer>
 2026-12-17 17:50:47  hata mesajı gönderilemedi: Telegram'a ulaşılamadı (sendMessage): <urlopen error [Errno 104] Connection reset by peer>
+2026-12-17 17:55:31  kırılım: mesaj gönderildi
