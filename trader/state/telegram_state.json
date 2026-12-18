@@ -1,16 +1,20 @@
 {
   "date": "2026-12-18",
   "triggered": [
+    "ADI",
     "AMZN",
     "APP",
+    "ASML",
     "BAC",
     "CRWD",
     "CSCO",
     "GE",
     "GOOGL",
     "IBM",
+    "JPM",
     "META",
     "MSFT",
+    "MSTR",
     "PLTR",
     "TXN",
     "XOM"
