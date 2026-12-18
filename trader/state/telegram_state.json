@@ -1,6 +1,13 @@
 {
   "date": "2026-12-18",
-  "triggered": [],
+  "triggered": [
+    "APP",
+    "CSCO",
+    "GE",
+    "IBM",
+    "MSFT",
+    "PLTR"
+  ],
   "errors": [],
   "journal_checked": "2026-12-18",
   "report_checked": "2026-12-18",
