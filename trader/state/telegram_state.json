@@ -3,11 +3,13 @@
   "triggered": [
     "AMZN",
     "APP",
+    "BAC",
     "CSCO",
     "GE",
     "IBM",
     "MSFT",
-    "PLTR"
+    "PLTR",
+    "XOM"
   ],
   "errors": [],
   "journal_checked": "2026-12-18",
