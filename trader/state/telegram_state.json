@@ -2,6 +2,7 @@
   "date": "2026-12-18",
   "triggered": [
     "ADI",
+    "AMAT",
     "AMZN",
     "ANET",
     "APP",
@@ -18,8 +19,10 @@
     "INTC",
     "JPM",
     "META",
+    "MPWR",
     "MSFT",
     "MSTR",
+    "NBIS",
     "PLTR",
     "QCOM",
     "TSM",
