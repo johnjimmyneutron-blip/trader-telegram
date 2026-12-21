@@ -3,6 +3,8 @@
   "triggered": [
     "CEG",
     "ISRG",
+    "META",
+    "TMUS",
     "VLO"
   ],
   "errors": [],
