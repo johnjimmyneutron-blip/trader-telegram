@@ -1,6 +1,8 @@
 {
   "date": "2026-12-21",
   "triggered": [
+    "APP",
+    "BRK.B",
     "CEG",
     "DIS",
     "ISRG",
@@ -8,7 +10,8 @@
     "SHOP",
     "TMUS",
     "V",
-    "VLO"
+    "VLO",
+    "VZ"
   ],
   "errors": [],
   "journal_checked": "2026-12-21",
