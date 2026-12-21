@@ -1,6 +1,8 @@
 {
   "date": "2026-12-21",
-  "triggered": [],
+  "triggered": [
+    "CEG"
+  ],
   "errors": [],
   "journal_checked": "2026-12-21",
   "report_checked": "2026-12-21",
