@@ -3,6 +3,7 @@
   "triggered": [
     "APP",
     "BRK.B",
+    "CCL",
     "CEG",
     "DIS",
     "ISRG",
