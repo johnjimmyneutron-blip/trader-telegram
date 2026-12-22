@@ -1,6 +1,8 @@
 {
   "date": "2026-12-22",
-  "triggered": [],
+  "triggered": [
+    "SHOP"
+  ],
   "errors": [],
   "journal_checked": "2026-12-22",
   "report_checked": "2026-12-22",
