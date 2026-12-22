@@ -1,12 +1,18 @@
 {
   "date": "2026-12-22",
   "triggered": [
+    "AMZN",
+    "APP",
+    "ARM",
     "CEG",
     "GE",
     "LSCC",
     "MOD",
     "MSTR",
-    "SHOP"
+    "PANW",
+    "RBLX",
+    "SHOP",
+    "WELL"
   ],
   "errors": [],
   "journal_checked": "2026-12-22",
