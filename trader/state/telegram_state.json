@@ -1,10 +1,17 @@
 {
   "date": "2026-12-23",
   "triggered": [
+    "AMT",
+    "ANET",
     "ARM",
+    "AVGO",
+    "CPRT",
+    "CSCO",
     "GM",
     "HPE",
     "LSCC",
+    "NFLX",
+    "PLTR",
     "RBLX",
     "SMCI",
     "VST",
