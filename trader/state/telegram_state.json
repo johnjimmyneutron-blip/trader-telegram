@@ -2,10 +2,13 @@
   "date": "2026-12-23",
   "triggered": [
     "ARM",
+    "GM",
     "HPE",
     "LSCC",
+    "RBLX",
     "SMCI",
-    "VST"
+    "VST",
+    "VZ"
   ],
   "errors": [
     "kırılım"
