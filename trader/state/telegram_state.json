@@ -1,7 +1,15 @@
 {
   "date": "2026-12-23",
-  "triggered": [],
-  "errors": [],
+  "triggered": [
+    "ARM",
+    "HPE",
+    "LSCC",
+    "SMCI",
+    "VST"
+  ],
+  "errors": [
+    "kırılım"
+  ],
   "journal_checked": "2026-12-23",
   "report_checked": "2026-12-23",
   "scan_done": true
