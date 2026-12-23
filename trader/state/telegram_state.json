@@ -1,30 +1,7 @@
 {
-  "date": "2026-12-22",
-  "triggered": [
-    "AMZN",
-    "APP",
-    "ARM",
-    "AVGO",
-    "CEG",
-    "F",
-    "FTNT",
-    "GE",
-    "LEN",
-    "LSCC",
-    "META",
-    "MOD",
-    "MSTR",
-    "ORCL",
-    "PANW",
-    "RBLX",
-    "RBRK",
-    "SHOP",
-    "SMCI",
-    "VST",
-    "WELL"
-  ],
+  "date": "2026-12-23",
+  "triggered": [],
   "errors": [],
-  "journal_checked": "2026-12-22",
-  "report_checked": "2026-12-22",
-  "scan_done": true
+  "journal_checked": "2026-12-23",
+  "report_checked": "2026-12-23"
 }
