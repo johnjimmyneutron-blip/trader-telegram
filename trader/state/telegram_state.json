@@ -1,39 +1,7 @@
 {
-  "date": "2026-12-23",
-  "triggered": [
-    "AKAM",
-    "AMT",
-    "ANET",
-    "APP",
-    "ARM",
-    "AVGO",
-    "CEG",
-    "CPRT",
-    "CSCO",
-    "FTNT",
-    "GE",
-    "GM",
-    "HPE",
-    "LSCC",
-    "MPC",
-    "NET",
-    "NFLX",
-    "ORCL",
-    "PANW",
-    "PLTR",
-    "RBLX",
-    "RBRK",
-    "SMCI",
-    "U",
-    "VLO",
-    "VST",
-    "VZ",
-    "WELL"
-  ],
-  "errors": [
-    "kırılım"
-  ],
-  "journal_checked": "2026-12-23",
-  "report_checked": "2026-12-23",
-  "scan_done": true
+  "date": "2026-12-24",
+  "triggered": [],
+  "errors": [],
+  "journal_checked": "2026-12-24",
+  "report_checked": "2026-12-24"
 }
