@@ -2,9 +2,19 @@
   "date": "2026-12-24",
   "triggered": [
     "ANET",
+    "COHR",
+    "CRWV",
     "DIS",
+    "FTNT",
+    "GE",
+    "LSCC",
+    "MCHP",
     "NVDA",
-    "SMCI"
+    "PANW",
+    "PLTR",
+    "QCOM",
+    "SMCI",
+    "VZ"
   ],
   "errors": [],
   "journal_checked": "2026-12-24",
