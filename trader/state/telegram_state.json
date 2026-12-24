@@ -1,6 +1,11 @@
 {
   "date": "2026-12-24",
-  "triggered": [],
+  "triggered": [
+    "ANET",
+    "DIS",
+    "NVDA",
+    "SMCI"
+  ],
   "errors": [],
   "journal_checked": "2026-12-24",
   "report_checked": "2026-12-24",
