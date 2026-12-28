@@ -1032,6 +1032,17 @@ def r_txt(x):
     return ("%+.2f" % x).replace(".", ",").replace("-", "−") + "R"
 
 
+def sim_until_for(cfg, clock):
+    """The simulation's end (New York HH:MM): the config's time, moved up on a 1:00 p.m. early close."""
+    until = cfg["sim_until"]
+    closes = clock.get("closes")
+    if closes:
+        last = (datetime.datetime.strptime(closes, "%H:%M") - datetime.timedelta(minutes=5)).strftime("%H:%M")
+        if last < until:
+            until = last
+    return until
+
+
 def simulate(h, clock, now_arg, cfg):
     """Exit plan + Time Machine for one ORB hit -> (message lines, journal row or None). Never raises."""
     tmp = tempfile.mkdtemp(prefix="tm-")
@@ -1048,7 +1059,7 @@ def simulate(h, clock, now_arg, cfg):
         lines = ["  stop %s · hedef %s (2R) · risk %s$/hisse" % (
             money(plan["stop"]), money(plan["target"]), money(plan["risk_per_share"]))]
         code, out, err = run_script("trader-timemachine/timemachine.py", [
-            "run", "--plan", plan_path, "--until", cfg["sim_until"], "--json"]
+            "run", "--plan", plan_path, "--until", sim_until_for(cfg, clock), "--json"]
             + now_arg + list(cfg["tm_args"]), timeout=180)
         try:
             tm = json.loads(out)
@@ -1128,7 +1139,7 @@ def job_orb(cfg, clock, now_arg, state):
     if n_sim:
         lines.append("Simülasyon sinyal fiyatından, gün sonu %s New York'a kadar; tahmin değildir. "
                      "2R hedefte başa baş için hedefin, sonuçlananların %%33'ünde önce gelmesi gerekir."
-                     % cfg["sim_until"])
+                     % sim_until_for(cfg, clock))
     if len(new) > n_sim and cfg.get("simulate"):
         lines.append("İlk %d sinyal simüle edildi." % n_sim)
     lines.append("%d hisse izlendi. Sinyal bir emir değildir." % len(syms))
@@ -1152,6 +1163,63 @@ def job_alerts(now_arg):
 
 
 # ---------- run ----------
+
+BACKFILL_FILE = os.path.join("trader", "state", "backfill.json")
+# Signals sent to Telegram but missing from the journal, because the simulation refused the 1:00 p.m.
+# early close (fixed above). Each day is replayed once, before an open, from the same 5-minute bars.
+BACKFILL = {"2026-12-24": ["ABBV", "ANET", "BAC", "COHR", "CRWV", "CSCO", "DIS", "ETN", "FTNT", "GE", "GS",
+                           "HCA", "HPE", "ISRG", "LSCC", "MCHP", "NFLX", "NVDA", "PANW", "PLTR", "PM", "QCOM",
+                           "SMCI", "T", "TSM", "V", "VZ", "WFC"]}
+
+
+def backfill_pending():
+    done = read_json(BACKFILL_FILE, {}) or {}
+    return [d for d in BACKFILL if not done.get(d, {}).get("ok") and done.get(d, {}).get("tries", 0) < 3]
+
+
+def job_backfill(cfg):
+    """Replay each BACKFILL day not done yet: the ORB hits at the last bar, plan + simulation, journal rows."""
+    done = read_json(BACKFILL_FILE, {}) or {}
+    added = []
+    for day, syms in sorted(BACKFILL.items()):
+        if done.get(day, {}).get("ok") or done.get(day, {}).get("tries", 0) >= 3:
+            continue
+        info = done.setdefault(day, {"tries": 0})
+        info["tries"] += 1
+        write_json(BACKFILL_FILE, done)
+        clock = market_clock(["--now", day + " 12:00"])
+        if not clock.get("closes"):
+            info["ok"] = True
+            continue
+        last = (datetime.datetime.strptime(clock["closes"], "%H:%M") - datetime.timedelta(minutes=5)).strftime("%H:%M")
+        now_arg = ["--now", "%s %s" % (day, last)]
+        code, out, err = run_script("trader-scanner/scan.py",
+                                    ["orb", "--symbols", ",".join(syms), "--no-write", "--json"]
+                                    + now_arg + list(cfg["orb_args"]), timeout=600)
+        try:
+            doc = json.loads(out)
+        except ValueError:
+            write_json(BACKFILL_FILE, done)
+            raise NotifyError("%s geri doldurma: %s" % (day, (err.strip() or out.strip())[-200:]))
+        have = set(r["symbol"] for r in journal_read() if r["date"] == day)
+        hits = [h for h in doc.get("hits", []) if h["symbol"] in syms and h["symbol"] not in have]
+        n = 0
+        for h in hits:
+            _, row = simulate(h, clock, now_arg, cfg)
+            if row:
+                row["source"] = "geri doldurma"
+                journal_add(row)
+                n += 1
+        info.update(ok=True, rows=n, hits=len(hits))
+        write_json(BACKFILL_FILE, done)
+        log("geri doldurma %s: %d sinyal bulundu, %d satır eklendi" % (day, len(hits), n))
+        added.append((day, n, len(syms)))
+    if not added:
+        return None
+    return "\n".join("Sinyal kaydı tamamlandı: %s günü %d sinyal deftere eklendi (Telegram'a gidip deftere "
+                     "girmemiş %d sinyalden). Sonuçları ayrı mesajda geliyor." % (d, n, k)
+                     for d, n, k in added)
+
 
 def tick(a):
     os.chdir(HERE)
@@ -1199,6 +1267,10 @@ def tick(a):
                         log("hata mesajı gönderilemedi: %s" % e2)
                 return False
 
+        if cfg.get("journal") and now_min < opens and backfill_pending():
+            if guarded("geri doldurma", lambda: job_backfill(cfg)):
+                state.pop("journal_checked", None)      # score the replayed rows in this same tick
+            write_json(STATE, state)
         if cfg.get("journal") and state.get("journal_checked") != clock["date"]:
             if guarded("sonuçlar", lambda: job_journal(cfg, clock)):
                 state["journal_checked"] = clock["date"]
