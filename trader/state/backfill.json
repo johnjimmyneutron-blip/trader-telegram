@@ -2,7 +2,10 @@
   "2026-12-24": {
     "tries": 1,
     "ok": true,
-    "rows": 9,
-    "hits": 9
+    "rows": 28,
+    "hits": 9,
+    "tries_v2": 1,
+    "v": 2,
+    "missing": []
   }
 }
