@@ -1172,53 +1172,76 @@ BACKFILL = {"2026-12-24": ["ABBV", "ANET", "BAC", "COHR", "CRWV", "CSCO", "DIS",
                            "SMCI", "T", "TSM", "V", "VZ", "WFC"]}
 
 
+BACKFILL_VERSION = 2      # 2: replays every 5-minute tick, as the live run saw the day
+
+
 def backfill_pending():
     done = read_json(BACKFILL_FILE, {}) or {}
-    return [d for d in BACKFILL if not done.get(d, {}).get("ok") and done.get(d, {}).get("tries", 0) < 3]
+    out = []
+    for d in BACKFILL:
+        info = done.get(d, {})
+        if info.get("v", 1) < BACKFILL_VERSION and info.get("tries_v%d" % BACKFILL_VERSION, 0) < 3:
+            out.append(d)
+    return out
 
 
 def job_backfill(cfg):
-    """Replay each BACKFILL day not done yet: the ORB hits at the last bar, plan + simulation, journal rows."""
+    """Replay each pending BACKFILL day tick by tick (every 5 minutes from the first bar after the
+    opening range to the last bar before the close), as the live run would have seen it: a chart is
+    scanned with the bars up to that tick only, and each new hit gets its plan and simulation as of
+    that tick. Rows already in the journal are kept."""
     done = read_json(BACKFILL_FILE, {}) or {}
     added = []
-    for day, syms in sorted(BACKFILL.items()):
-        if done.get(day, {}).get("ok") or done.get(day, {}).get("tries", 0) >= 3:
-            continue
-        info = done.setdefault(day, {"tries": 0})
-        info["tries"] += 1
+    for day in backfill_pending():
+        syms = BACKFILL[day]
+        info = done.setdefault(day, {})
+        key = "tries_v%d" % BACKFILL_VERSION
+        info[key] = info.get(key, 0) + 1
         write_json(BACKFILL_FILE, done)
         clock = market_clock(["--now", day + " 12:00"])
         if not clock.get("closes"):
-            info["ok"] = True
+            info.update(v=BACKFILL_VERSION)
             continue
-        last = (datetime.datetime.strptime(clock["closes"], "%H:%M") - datetime.timedelta(minutes=5)).strftime("%H:%M")
-        now_arg = ["--now", "%s %s" % (day, last)]
-        code, out, err = run_script("trader-scanner/scan.py",
-                                    ["orb", "--symbols", ",".join(syms), "--no-write", "--json"]
-                                    + now_arg + list(cfg["orb_args"]), timeout=600)
-        try:
-            doc = json.loads(out)
-        except ValueError:
-            write_json(BACKFILL_FILE, done)
-            raise NotifyError("%s geri doldurma: %s" % (day, (err.strip() or out.strip())[-200:]))
         have = set(r["symbol"] for r in journal_read() if r["date"] == day)
-        hits = [h for h in doc.get("hits", []) if h["symbol"] in syms and h["symbol"] not in have]
-        n = 0
-        for h in hits:
-            _, row = simulate(h, clock, now_arg, cfg)
-            if row:
-                row["source"] = "geri doldurma"
-                journal_add(row)
-                n += 1
-        info.update(ok=True, rows=n, hits=len(hits))
+        left = [x for x in syms if x not in have]
+        t = datetime.datetime.strptime(day + " 09:50", "%Y-%m-%d %H:%M")
+        last = min(datetime.datetime.strptime("%s %s" % (day, clock["closes"]), "%Y-%m-%d %H:%M")
+                   - datetime.timedelta(minutes=5),
+                   datetime.datetime.strptime("%s %s" % (day, cfg["entry_until"]), "%Y-%m-%d %H:%M"))
+        n = found = 0
+        while left and t <= last:
+            now_arg = ["--now", t.strftime("%Y-%m-%d %H:%M")]
+            code, out, err = run_script("trader-scanner/scan.py",
+                                        ["orb", "--symbols", ",".join(left), "--no-write", "--json"]
+                                        + now_arg + list(cfg["orb_args"]), timeout=600)
+            t += datetime.timedelta(minutes=5)
+            try:
+                doc = json.loads(out)
+            except ValueError:
+                continue                      # nothing usable at this tick
+            for h in doc.get("hits", []):
+                if h["symbol"] not in left:
+                    continue
+                left.remove(h["symbol"])
+                found += 1
+                _, row = simulate(h, clock, now_arg, cfg)
+                if row:
+                    row["source"] = "geri doldurma"
+                    journal_add(row)
+                    n += 1
+        info.update(v=BACKFILL_VERSION, ok=True, rows=info.get("rows", 0) + n, missing=left)
         write_json(BACKFILL_FILE, done)
-        log("geri doldurma %s: %d sinyal bulundu, %d satır eklendi" % (day, len(hits), n))
-        added.append((day, n, len(syms)))
+        log("geri doldurma %s: %d sinyal daha bulundu, %d satır eklendi, bulunamayan %d" % (day, found, n, len(left)))
+        added.append((day, n, len(syms), left))
     if not added:
         return None
-    return "\n".join("Sinyal kaydı tamamlandı: %s günü %d sinyal deftere eklendi (Telegram'a gidip deftere "
-                     "girmemiş %d sinyalden). Sonuçları ayrı mesajda geliyor." % (d, n, k)
-                     for d, n, k in added)
+    out = []
+    for d, n, k, left in added:
+        total = sum(1 for r in journal_read() if r["date"] == d)
+        out.append("Sinyal kaydı tamamlandı: %s günü %d sinyal daha deftere eklendi; o gün defterde artık "
+                   "%d sinyal var (Telegram'a %d sinyal gitmişti).%s Sonuçları ayrı mesajda geliyor." % (
+                       d, n, total, k, (" Yeniden bulunamayan: %s." % ", ".join(left)) if left else ""))
+    return "\n".join(out)
 
 
 def tick(a):
