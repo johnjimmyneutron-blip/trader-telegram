@@ -3,9 +3,11 @@
   "triggered": [
     "BRK.B",
     "CMCSA",
+    "GNRC",
     "T",
     "TPR",
-    "VZ"
+    "VZ",
+    "WDC"
   ],
   "errors": [],
   "report_checked": "2026-12-28",
