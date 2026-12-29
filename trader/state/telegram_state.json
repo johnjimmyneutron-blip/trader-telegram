@@ -2,10 +2,13 @@
   "date": "2026-12-29",
   "triggered": [
     "CEG",
+    "CPRT",
     "CSCO",
     "MCD",
+    "MCHP",
     "MMM",
     "SHOP",
+    "UNP",
     "USAR"
   ],
   "errors": [],
