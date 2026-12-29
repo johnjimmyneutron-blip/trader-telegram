@@ -1,33 +1,7 @@
 {
-  "date": "2026-12-28",
-  "triggered": [
-    "AMZN",
-    "ANET",
-    "APP",
-    "AVGO",
-    "AXP",
-    "BRK.B",
-    "CMCSA",
-    "CRM",
-    "CRWV",
-    "FTNT",
-    "GNRC",
-    "HPE",
-    "IREN",
-    "MCHP",
-    "META",
-    "PLTR",
-    "SMCI",
-    "T",
-    "TPR",
-    "V",
-    "VZ",
-    "WDC"
-  ],
-  "errors": [
-    "kırılım"
-  ],
-  "report_checked": "2026-12-28",
-  "journal_checked": "2026-12-28",
-  "scan_done": true
+  "date": "2026-12-29",
+  "triggered": [],
+  "errors": [],
+  "journal_checked": "2026-12-29",
+  "report_checked": "2026-12-29"
 }
