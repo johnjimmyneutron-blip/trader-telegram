@@ -2,9 +2,11 @@
   "date": "2026-12-29",
   "triggered": [
     "CEG",
+    "CSCO",
     "MCD",
     "MMM",
-    "SHOP"
+    "SHOP",
+    "USAR"
   ],
   "errors": [],
   "journal_checked": "2026-12-29",
