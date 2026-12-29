@@ -1,14 +1,17 @@
 {
   "date": "2026-12-29",
   "triggered": [
+    "APP",
     "CEG",
     "CPRT",
     "CSCO",
+    "FCX",
     "MCD",
     "MCHP",
     "MMM",
     "MP",
     "SHOP",
+    "SPCX",
     "UNP",
     "USAR",
     "VZ"
