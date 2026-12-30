@@ -2,10 +2,15 @@
   "date": "2026-12-30",
   "triggered": [
     "AKAM",
+    "ANET",
     "CLS",
+    "CRM",
+    "FTNT",
     "IONQ",
     "ORCL",
+    "PANW",
     "PLTR",
+    "RBRK",
     "SNOW",
     "STX",
     "WDC"
