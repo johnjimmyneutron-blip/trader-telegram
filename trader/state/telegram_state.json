@@ -1,6 +1,15 @@
 {
   "date": "2026-12-30",
-  "triggered": [],
+  "triggered": [
+    "AKAM",
+    "CLS",
+    "IONQ",
+    "ORCL",
+    "PLTR",
+    "SNOW",
+    "STX",
+    "WDC"
+  ],
   "errors": [],
   "journal_checked": "2026-12-30",
   "report_checked": "2026-12-30",
