@@ -1,28 +1,7 @@
 {
-  "date": "2026-12-30",
-  "triggered": [
-    "AKAM",
-    "ANET",
-    "APP",
-    "CLS",
-    "CRM",
-    "CSCO",
-    "FTNT",
-    "IONQ",
-    "LSCC",
-    "OKTA",
-    "ORCL",
-    "PANW",
-    "PLTR",
-    "RBRK",
-    "SHOP",
-    "SNOW",
-    "STX",
-    "VZ",
-    "WDC"
-  ],
+  "date": "2026-12-31",
+  "triggered": [],
   "errors": [],
-  "journal_checked": "2026-12-30",
-  "report_checked": "2026-12-30",
-  "scan_done": true
+  "journal_checked": "2026-12-31",
+  "report_checked": "2026-12-31"
 }
