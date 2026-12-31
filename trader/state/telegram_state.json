@@ -1,6 +1,15 @@
 {
   "date": "2026-12-31",
-  "triggered": [],
+  "triggered": [
+    "CRWD",
+    "FTNT",
+    "NET",
+    "OKTA",
+    "PANW",
+    "RBLX",
+    "SNOW",
+    "ZS"
+  ],
   "errors": [],
   "journal_checked": "2026-12-31",
   "report_checked": "2026-12-31",
