@@ -1,12 +1,15 @@
 {
   "date": "2026-12-31",
   "triggered": [
+    "BB",
     "CRWD",
     "FTNT",
     "NET",
+    "NOW",
     "OKTA",
     "PANW",
     "RBLX",
+    "S",
     "SNOW",
     "ZS"
   ],
